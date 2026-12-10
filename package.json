@@ -1,0 +1,17 @@
+{
+  "name": "sg-agent-crm",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "serve": "node scripts/serve.mjs",
+    "test": "TZ=Asia/Singapore vitest run",
+    "test:watch": "TZ=Asia/Singapore vitest",
+    "test:e2e": "playwright test",
+    "icons": "node scripts/make-icons.mjs"
+  },
+  "devDependencies": {
+    "vitest": "^2",
+    "fake-indexeddb": "^6",
+    "@playwright/test": "^1.48"
+  }
+}
