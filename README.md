@@ -52,6 +52,7 @@ A browser installs a web app and runs it offline only when the app is served ove
 
 **Step 1: host the `app/` folder on any static HTTPS host.** Free options include:
 
+- **Vercel**: import the GitHub repository. The included `vercel.json` already tells Vercel to serve the `app/` folder with no build step, so the default settings work.
 - **GitHub Pages**: push the repository to GitHub and publish the `app/` folder, for example with a GitHub Actions "deploy Pages" workflow whose upload path is `app`, or by copying `app/` into a `docs/` or `gh-pages` publishing source.
 - **Netlify**: drag and drop the `app/` folder onto the Netlify "Deploy manually" page, or connect the repository with the publish directory set to `app`.
 - **Cloudflare Pages**: create a project, upload the `app/` folder directly or connect the repository, and set the build output directory to `app` with no build command.
