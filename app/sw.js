@@ -1,7 +1,7 @@
 // Service worker (spec §6.7): offline app shell, cache-first.
 // Bump CACHE on every release. Keep APP_SHELL complete: `node scripts/sw-shell.mjs --check` verifies it
 // against the files in app/, and `--write` regenerates the list between the markers.
-const CACHE = 'crm-v1';
+const CACHE = 'crm-v2';
 
 // APP_SHELL:BEGIN
 const APP_SHELL = [

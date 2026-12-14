@@ -166,7 +166,7 @@ Go to **Leads → New lead**, or use **+ → New lead** on Home.
 | Name | Yes | |
 | Phone | No | Any common format works: `9123 4567`, `+65 9123-4567`, `6591234567`. Singapore numbers starting with 3, 6, 8 or 9 get `+65` added automatically. For a foreign number, start with `+` and the country code, for example `+44 7700 900123`. |
 | Email | No | Must look like a real email if you fill it in |
-| Source | No | Referral, PropertyGuru, 99.co, EdgeProp, Facebook, Instagram, TikTok, Walk-in, Signboard, Cold call, Website or Other |
+| Source | No | Referral, PropertyGuru, 99.co, EdgeProp, Facebook, Instagram, TikTok, Walk-in, Signboard, Cold call, Door Knock Lead, Website or Other |
 | Intent | Yes | **Buy** or **Rent** (default Buy) |
 | Budget min and max | No | Rent budgets are **monthly**. The max must not be lower than the min. You can type `1.2m` or `3.5k`. |
 | Min bedrooms | No | |

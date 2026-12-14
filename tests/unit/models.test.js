@@ -17,6 +17,7 @@ describe('enums and defaults', () => {
     expect(STAGES).toEqual(['New', 'Contacted', 'Viewing', 'Offer', 'Won', 'Lost']);
     expect(ACTIVITY_TYPES).toHaveLength(14);
     expect(LEAD_SOURCES).toContain('PropertyGuru');
+    expect(LEAD_SOURCES).toContain('Door Knock Lead');
     expect(DEFAULT_SETTINGS).toMatchObject({ matchTolerancePct: 10, defaultViewingMinutes: 30, staleDays: 14, pinIterations: 1000, backupReminderDays: 7 });
   });
   it('uid is unique', () => {
