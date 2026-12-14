@@ -30,7 +30,7 @@ General conventions:
 | `TENURES` | `Freehold`, `99-year`, `999-year`, `NA` |
 | `LISTING_STATUSES` | `Available`, `Under offer`, `Sold`, `Rented` |
 | `LEAD_INTENTS` | `Buy`, `Rent` |
-| `LEAD_SOURCES` | `Referral`, `PropertyGuru`, `99.co`, `EdgeProp`, `Facebook`, `Instagram`, `TikTok`, `Walk-in`, `Signboard`, `Cold call`, `Website`, `Other` |
+| `LEAD_SOURCES` | `Referral`, `PropertyGuru`, `99.co`, `EdgeProp`, `Facebook`, `Instagram`, `TikTok`, `Walk-in`, `Signboard`, `Cold call`, `Door Knock Lead`, `Website`, `Other` |
 | `TEMPERATURES` | `Hot`, `Warm`, `Cold` |
 | `STAGES` | `New`, `Contacted`, `Viewing`, `Offer`, `Won`, `Lost` |
 | `LOST_REASONS` | `Budget mismatch`, `Bought/rented elsewhere`, `Not responsive`, `Changed plans`, `Financing issue`, `Other`. These are UI presets; any non-empty text is accepted. |

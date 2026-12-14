@@ -125,6 +125,14 @@ describe('csvToLeadInputs', () => {
       expect(inputs[0].consentGiven).toBe(expected);
     });
 
+  it('Door Knock Lead source imports case-insensitively and round-trips through export', () => {
+    const { inputs, errors } = csvToLeadInputs('name,source\nDina,door knock lead\n');
+    expect(errors).toEqual([]);
+    expect(inputs[0].source).toBe('Door Knock Lead');
+    const lead = createLead({ name: 'Dina', source: 'Door Knock Lead' }, NOW);
+    expect(csvToLeadInputs(leadsToCSV([lead])).inputs[0].source).toBe('Door Knock Lead');
+  });
+
   it('defaults intent Buy, temperature Warm, stage New', () => {
     const { inputs } = csvToLeadInputs('name\nBob');
     expect(inputs[0]).toMatchObject({ intent: 'Buy', temperature: 'Warm', stage: 'New', propertyTypes: [] });
