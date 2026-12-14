@@ -406,7 +406,7 @@ export async function render(root, { params }) {
         ['Temperature', lead.temperature],
         ['Stage', lead.stage + (lead.stageChangedAt ? ` (since ${fmt.formatShortDate(lead.stageChangedAt)})` : '')],
         lead.stage === 'Lost' ? ['Lost reason', lead.lostReason] : null,
-        ['Remarks', lead.remarks],
+        ['Remarks', lead.remarks ? lead.remarks + (lead.remarksUpdatedAt ? ` (updated ${fmt.formatShortDate(lead.remarksUpdatedAt)})` : '') : null],
         ['PDPA consent', lead.consentGiven
           ? `Yes — ${lead.consentMethod || '?'}${lead.consentDate ? `, ${fmt.formatDate(lead.consentDate + 'T00:00:00')}` : ''}`
           : h('span', { class: 'badge badge-warn', testid: 'no-consent' }, 'No consent recorded')],

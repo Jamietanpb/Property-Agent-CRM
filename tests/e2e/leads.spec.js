@@ -1,7 +1,7 @@
 // §7.2 scenario 3: leads — create, phone formatting, duplicate flow, call link, WhatsApp template flow,
 // timeline, filters and sort.
 import { test, expect } from '@playwright/test';
-import { gotoApp, nav, createLead, stubDialer } from './helpers.js';
+import { gotoApp, nav, createLead, stubDialer, seed } from './helpers.js';
 
 async function fillLeadForm(page, { name, phone, temperature }) {
   const form = page.getByTestId('lead-form');
@@ -100,4 +100,40 @@ test('lead create, duplicate, call, WhatsApp, timeline, filter and sort', async 
   await page.getByTestId('search').fill('9876');
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('Zed Ong');
+});
+
+test('remarks: shown on the Leads list, edited inline and searchable', async ({ page }) => {
+  await gotoApp(page);
+  await seed(page, async ({ db, services }) => {
+    await services.createLead(db, { name: 'Remy Ong', phone: '91110000', remarks: 'Called, no answer' });
+    await services.createLead(db, { name: 'Sara Goh', phone: '91110001' });
+  });
+  await gotoApp(page, '#/leads');
+  const remy = page.getByTestId('lead-row').filter({ hasText: 'Remy Ong' });
+  await expect(remy.getByTestId('lead-remarks-text')).toHaveText('Called, no answer');
+  const sara = page.getByTestId('lead-row').filter({ hasText: 'Sara Goh' });
+  await expect(sara.getByTestId('lead-remarks-text')).toHaveText('Add remarks');
+
+  // Clicking the remarks edits in place (and does not open the lead).
+  await sara.getByTestId('btn-edit-remarks').click();
+  const input = page.getByTestId('remarks-input');
+  await expect(input).toBeFocused();
+  await input.fill('WhatsApped 14 Dec');
+  await input.press('Enter');
+  await expect(page.getByTestId('lead-row').filter({ hasText: 'Sara Goh' }).getByTestId('lead-remarks-text')).toHaveText('WhatsApped 14 Dec');
+  expect(page.url()).toContain('#/leads');
+  const saved = await page.evaluate(async () => (await window.__crm.db.getAll('leads')).find((l) => l.name === 'Sara Goh'));
+  expect(saved.remarks).toBe('WhatsApped 14 Dec');
+  expect(saved.remarksUpdatedAt).toBeTruthy();
+
+  // Escape cancels.
+  await page.getByTestId('lead-row').filter({ hasText: 'Remy Ong' }).getByTestId('btn-edit-remarks').click();
+  await page.getByTestId('remarks-input').fill('should not save');
+  await page.getByTestId('remarks-input').press('Escape');
+  await expect(page.getByTestId('lead-row').filter({ hasText: 'Remy Ong' }).getByTestId('lead-remarks-text')).toHaveText('Called, no answer');
+
+  // Search finds leads by their remarks.
+  await page.getByTestId('search').fill('whatsapped');
+  await expect(page.getByTestId('lead-row')).toHaveCount(1);
+  await expect(page.getByTestId('lead-row')).toContainText('Sara Goh');
 });

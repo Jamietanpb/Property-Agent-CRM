@@ -172,10 +172,19 @@ Go to **Leads → New lead**, or use **+ → New lead** on Home.
 | Min bedrooms | No | |
 | Property types | No | Tick any of HDB, Condo, Landed, Commercial. Leave all unticked for "any". |
 | Temperature | Yes | **Hot**, **Warm** (default) or **Cold**: how keen the lead is |
-| Remarks | No | Anything else |
+| Remarks | No | The **latest status or action** on the lead, for example "Called, no answer" or "WhatsApped 14 Dec, viewing Sat". Shown on the Leads list. |
 | Consent | No | See PDPA below |
 
 New leads start in the **New** stage.
+
+### Remarks: the lead's latest status
+
+The Leads list has a **Remarks** column (on a phone it is a line under each lead) showing the latest status or action on that lead, with the date it was last changed.
+
+- **Click or tap the remarks** on the Leads list to edit them in place. Press **Enter** (or click elsewhere) to save, or **Escape** to cancel. This does not open the lead.
+- You can also edit them in the lead's **Edit** form, and see them with their date under the lead's details.
+- Each change is recorded on the lead's timeline, so earlier remarks are not lost.
+- Search on the Leads list also looks in remarks, so typing `no answer` finds every lead whose remarks say so.
 
 ### Temperature
 
