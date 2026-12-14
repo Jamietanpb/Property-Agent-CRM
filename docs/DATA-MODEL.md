@@ -100,7 +100,8 @@ Indexes: `stage`, `intent`, `phoneNorm`, `emailNorm`, `updatedAt`.
 | `stageHistory` | `{stage, at, reason}[]` | ✓ | at least 1 entry. The first is `{stage, at: createdAt, reason}`, where `reason` is the lost reason or `null`. |
 | `stageChangedAt` | ISO | ✓ | |
 | `lostReason` | string \| null | | required if and only if `stage = Lost`. It is cleared to `null` when the lead moves out of Lost. |
-| `remarks` | string \| null | | |
+| `remarks` | string \| null | | the latest status/action on the lead ("Called, no answer"). Shown and edited inline on the Leads list; searchable. |
+| `remarksUpdatedAt` | ISO \| null | | set by `createLead`/`updateLeadFields` when `remarks` is set or changes; `null` when remarks are blank. Leads saved before this field existed have no value until their remarks next change (no migration needed; not indexed, not in CSV). |
 | `consentGiven` | boolean | ✓ | default `false`. Input accepts `true/yes/y/1/on`. |
 | `consentDate` | `'YYYY-MM-DD'` \| null | | required when `consentGiven` |
 | `consentMethod` | `CONSENT_METHODS` \| null | | required when `consentGiven` |

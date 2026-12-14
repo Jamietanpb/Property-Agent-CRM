@@ -64,7 +64,7 @@ export async function render(root, { params }) {
       budgetHint,
       field({ label: 'Min bedrooms', name: 'minBedrooms', type: 'number', value: v.minBedrooms ?? '', attrs: { min: 0, max: 20, step: 1 }, hint: '0 = studio. Leave blank for any.' }),
       checkboxGroup({ label: 'Property types (none = any)', name: 'propertyTypes', options: PROPERTY_TYPES, values: v.propertyTypes || [] }),
-      field({ label: 'Remarks', name: 'remarks', type: 'textarea', value: v.remarks || '' })),
+      field({ label: 'Remarks', name: 'remarks', type: 'textarea', value: v.remarks || '', placeholder: 'e.g. Called, no answer. WhatsApped 14 Dec.', hint: 'Latest status or action on this lead. Shown on the Leads list.' })),
     h('section', { class: 'section form-section' },
       h('h2', { class: 'section-title' }, 'PDPA consent'),
       field({ label: 'Consent given to be contacted', name: 'consentGiven', type: 'checkbox', value: consentOn }),

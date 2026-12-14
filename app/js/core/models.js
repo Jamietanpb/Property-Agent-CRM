@@ -225,6 +225,7 @@ export function createLead(input = {}, now = new Date()) {
     createdAt,
     updatedAt: at,
   };
+  lead.remarksUpdatedAt = lead.remarks ? createdAt : null;
   throwIfInvalid(validateLead(lead));
   return lead;
 }
@@ -261,6 +262,9 @@ export function updateLeadFields(lead, patch = {}, now = new Date()) {
     ...normalizeLeadFields(merged),
     updatedAt: toISO(now),
   };
+  // Remarks hold the latest status/action on the lead; remember when they last changed.
+  if (updated.remarks !== (lead.remarks ?? null)) updated.remarksUpdatedAt = updated.remarks ? toISO(now) : null;
+  else if (updated.remarksUpdatedAt === undefined) updated.remarksUpdatedAt = null;
   throwIfInvalid(validateLead(updated));
   return updated;
 }

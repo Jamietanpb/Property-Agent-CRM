@@ -252,3 +252,25 @@ describe('diffFields', () => {
     expect(diffFields({ b: ['A', 'B'] }, { b: ['B', 'A'] }, ['b'])).toHaveLength(1);
   });
 });
+
+describe('lead remarks (latest status)', () => {
+  const later = new Date(NOW.getTime() + 3600_000);
+  it('stamps remarksUpdatedAt on create only when there are remarks', () => {
+    expect(createLead({ name: 'A', remarks: 'Called, no answer' }, NOW).remarksUpdatedAt).toBe(NOW.toISOString());
+    expect(createLead({ name: 'A' }, NOW).remarksUpdatedAt).toBeNull();
+  });
+  it('updates remarksUpdatedAt only when remarks change', () => {
+    const l = createLead({ name: 'A', remarks: 'Called, no answer' }, NOW);
+    const same = updateLeadFields(l, { remarks: '  Called, no answer ', temperature: 'Hot' }, later);
+    expect(same.remarksUpdatedAt).toBe(NOW.toISOString());
+    const changed = updateLeadFields(l, { remarks: 'WhatsApped 14 Dec' }, later);
+    expect(changed.remarks).toBe('WhatsApped 14 Dec');
+    expect(changed.remarksUpdatedAt).toBe(later.toISOString());
+    expect(updateLeadFields(changed, { remarks: '' }, later).remarksUpdatedAt).toBeNull();
+  });
+  it('handles leads saved before remarksUpdatedAt existed', () => {
+    const { remarksUpdatedAt, ...old } = createLead({ name: 'A', remarks: 'old note' }, NOW);
+    expect(updateLeadFields(old, { name: 'B' }, later).remarksUpdatedAt).toBeNull();
+    expect(updateLeadFields(old, { remarks: 'new' }, later).remarksUpdatedAt).toBe(later.toISOString());
+  });
+});
