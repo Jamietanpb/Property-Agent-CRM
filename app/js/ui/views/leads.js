@@ -2,10 +2,11 @@
 import { h, icon, setTitle, stageChip, tempChip, emptyState, debounce, fmt } from '../dom.js';
 import { getDB, on, emit } from '../state.js';
 import { toast } from '../components/toast.js';
-import { updateLead } from '../../core/services.js';
+import { updateLead, setRemarksForLeads } from '../../core/services.js';
+import { openModal } from '../components/modal.js';
 import { setQuery, navigate } from '../router.js';
 import { callButton, whatsappButton } from '../contact.js';
-import { filterLeads, sortLeads } from '../../core/query.js';
+import { filterLeads, sortLeads, leadsByPhones } from '../../core/query.js';
 import { STAGES, LEAD_INTENTS, TEMPERATURES, LEAD_SOURCES } from '../../core/models.js';
 
 export const title = 'Leads';
@@ -79,19 +80,26 @@ function remarksCell(lead) {
   return cell;
 }
 
-function leadRow(lead) {
+function leadRow(lead, sel = null) {
   const href = `#/leads/${lead.id}`;
+  // Select mode (bulk remarks): a checkbox leads the row and tapping the row toggles it.
+  const box = sel ? h('input', {
+    type: 'checkbox', class: 'row-check', testid: 'lead-select', checked: sel.has(lead.id),
+    'aria-label': `Select ${lead.name}`, onChange: (e) => sel.toggle(lead.id, e.target.checked),
+  }) : null;
   const sub = [
     `${lead.intent} · ${fmt.formatBudget(lead)}`,
     lead.phone ? fmt.formatPhone(lead.phone) : null,
   ].filter(Boolean).join(' · ');
   return h('li', {
-    class: 'row is-link', testid: 'lead-row', dataset: { id: lead.id },
+    class: ['row', 'is-link', sel && sel.has(lead.id) && 'is-selected'], testid: 'lead-row', dataset: { id: lead.id },
     onClick: (e) => {
       if (e.target.closest('a, button, select, input, .row-remarks')) return;
+      if (sel) { sel.toggle(lead.id, !box.checked); return; }
       navigate(href);
     },
   },
+  box,
   h('div', { class: 'row-main' },
     h('div', { class: 'row-title' },
       h('a', { href, testid: 'lead-link' }, lead.name),
@@ -150,8 +158,112 @@ export async function render(root, { query }) {
       listBox.replaceChildren(h('ul', { class: 'list lead-list' },
         h('li', { class: 'list-head', 'aria-hidden': 'true' },
           h('span', { class: 'list-head-main' }, 'Lead'), h('span', { class: 'list-head-remarks' }, 'Remarks'), h('span', { class: 'list-head-actions' })),
-        filtered.map(leadRow)));
+        filtered.map((l) => leadRow(l, selecting ? selApi : null))));
     }
+    shown = filtered;
+    drawBulkBar();
+  }
+
+  // ---- Select mode: set the same Remarks on many leads at once ----
+  // A link can open it pre-selected: #/leads?select=6591234567,6598765432&remark=…&wa=Template name
+  // (`wa` also ticks "Log a WhatsApp sent", for messages sent outside the app).
+  let selecting = false;
+  let shown = [];
+  const selected = new Set();
+  const prefill = { remark: query.remark || '', wa: query.wa || '' };
+  const bulkBar = h('div', { class: 'bulk-bar', testid: 'bulk-bar', hidden: true });
+  const selectBtn = h('button', { type: 'button', class: 'btn btn-secondary btn-sm', testid: 'btn-select-leads', onClick: () => setSelecting(true) },
+    icon('check', { size: 18 }), 'Select');
+  const selApi = {
+    has: (id) => selected.has(id),
+    toggle(id, on) {
+      if (on) selected.add(id); else selected.delete(id);
+      const row = listBox.querySelector(`[data-testid="lead-row"][data-id="${CSS.escape(id)}"]`);
+      if (row) {
+        row.classList.toggle('is-selected', on);
+        const cb = row.querySelector('[data-testid="lead-select"]');
+        if (cb) cb.checked = on;
+      }
+      drawBulkBar();
+    },
+  };
+
+  function setSelecting(on) {
+    selecting = on;
+    if (!on) {
+      selected.clear();
+      setQuery({ select: null, remark: null, wa: null });
+    }
+    selectBtn.hidden = on;
+    apply();
+  }
+
+  function drawBulkBar() {
+    bulkBar.hidden = !selecting;
+    if (!selecting) return;
+    const n = selected.size;
+    const allShown = shown.length > 0 && shown.every((l) => selected.has(l.id));
+    bulkBar.replaceChildren(
+      h('span', { class: 'bulk-count', testid: 'bulk-count', 'aria-live': 'polite' }, `${n} selected`),
+      h('button', { type: 'button', class: 'btn btn-ghost btn-sm', testid: 'btn-select-all',
+        onClick: () => { for (const l of shown) (allShown ? selected.delete(l.id) : selected.add(l.id)); apply(); } },
+      allShown ? 'Clear shown' : `Select all ${shown.length} shown`),
+      h('span', { class: 'spacer' }),
+      h('button', { type: 'button', class: 'btn btn-primary btn-sm', testid: 'btn-bulk-remarks', disabled: !n, onClick: openBulkRemarks },
+        icon('edit', { size: 18 }), 'Set remarks'),
+      h('button', { type: 'button', class: 'btn btn-ghost btn-sm', testid: 'btn-select-done', onClick: () => setSelecting(false) }, 'Cancel'));
+  }
+
+  function openBulkRemarks() {
+    const chosen = leads.filter((l) => selected.has(l.id));
+    if (!chosen.length) return;
+    const withRemarks = chosen.filter((l) => l.remarks).length;
+    const textarea = h('textarea', { id: 'bulk-remarks-text', name: 'remarks', rows: 3, maxlength: 500, testid: 'bulk-remarks-text',
+      placeholder: 'e.g. WhatsApped Resale Essentials 14 Dec' });
+    textarea.value = prefill.remark;
+    const err = h('p', { class: 'field-error', role: 'alert', hidden: true }, 'Type the remarks first.');
+    const mode = (value, label, checked) => h('label', { class: 'check' },
+      h('input', { type: 'radio', name: 'bulk-mode', value, checked, testid: `bulk-mode-${value}` }), h('span', {}, label));
+    const waBox = h('input', { type: 'checkbox', name: 'bulk-wa', testid: 'bulk-log-whatsapp', checked: !!prefill.wa });
+    const body = h('div', { class: 'stack' },
+      h('p', { class: 'muted' }, `Sets the same Remarks on ${chosen.length} ${chosen.length === 1 ? 'lead' : 'leads'}. Each lead's old remark stays on its timeline.`),
+      h('div', { class: 'field' }, h('label', { for: 'bulk-remarks-text' }, 'Remarks'), textarea, err),
+      withRemarks
+        ? h('fieldset', { class: 'field' },
+          h('legend', {}, `${withRemarks} of these already ${withRemarks === 1 ? 'has' : 'have'} remarks`),
+          mode('replace', 'Replace their remarks (Remarks shows the latest status)', true),
+          mode('empty', 'Keep their remarks, only fill leads with none', false))
+        : null,
+      h('div', { class: 'field field-check' },
+        h('label', { class: 'check' }, waBox, h('span', {}, prefill.wa ? `Also log "WhatsApp sent (${prefill.wa})" on each lead's timeline` : 'Also log a WhatsApp sent on each lead\'s timeline')),
+        h('p', { class: 'field-hint' }, 'Tick this if you messaged them outside the app. New leads move to Contacted.')));
+    openModal({
+      title: 'Set remarks',
+      body,
+      testid: 'bulk-remarks-modal',
+      actions: [
+        { label: 'Cancel', variant: 'secondary', testid: 'btn-bulk-cancel' },
+        {
+          label: `Save for ${chosen.length}`,
+          variant: 'primary',
+          testid: 'btn-bulk-save',
+          onClick: async () => {
+            const text = textarea.value.trim();
+            if (!text) { err.hidden = false; textarea.focus(); return false; }
+            const onlyEmpty = body.querySelector('input[name="bulk-mode"]:checked')?.value === 'empty';
+            const res = await setRemarksForLeads(db, chosen.map((l) => l.id), text, {
+              onlyEmpty,
+              logWhatsApp: waBox.checked,
+              whatsappSummary: prefill.wa ? `WhatsApp sent (${prefill.wa})` : undefined,
+            });
+            const n = res.updated.length;
+            toast(`Remarks saved on ${n} ${n === 1 ? 'lead' : 'leads'}${res.skipped.length ? ` · ${res.skipped.length} skipped` : ''}`, { type: 'success' });
+            setSelecting(false);
+            emit('data-changed', { type: 'edit' });
+          },
+        },
+      ],
+    });
   }
 
   function syncQuery() {
@@ -201,14 +313,24 @@ export async function render(root, { query }) {
     h('div', { class: 'cluster' },
       count,
       h('span', { class: 'spacer' }),
+      selectBtn,
       h('a', { class: 'btn btn-ghost btn-sm', href: '#/settings', testid: 'link-csv' }, icon('upload', { size: 18 }), 'Import/Export CSV')),
+    bulkBar,
     listBox));
 
   async function load() {
     leads = await db.getAll('leads');
     apply();
   }
-  await load();
+  leads = await db.getAll('leads');
+  if (query.select) {
+    const { leads: found, unmatched } = leadsByPhones(leads, query.select);
+    for (const l of found) selected.add(l.id);
+    selecting = true;
+    selectBtn.hidden = true;
+    if (unmatched.length) toast(`${unmatched.length} ${unmatched.length === 1 ? 'number is' : 'numbers are'} not in your leads`, { type: 'error' });
+  }
+  apply();
   const off = on('data-changed', () => load().catch((e) => console.error(e)));
   return () => {
     onSearch.cancel();

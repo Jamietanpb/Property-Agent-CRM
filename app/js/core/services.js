@@ -337,6 +337,55 @@ export async function logInteraction(db, { type, leadId = null, listingId = null
   return activity;
 }
 
+/**
+ * Sets the same Remarks on many leads in ONE batch (Leads list → Select → Set remarks).
+ * Each changed lead gets an `edit` activity, so its previous remark stays on its timeline.
+ * - onlyEmpty: skip leads that already have remarks (default false: replace, since Remarks is
+ *   the latest status).
+ * - logWhatsApp: also log a `whatsapp` activity per lead (summary `whatsappSummary`), with the
+ *   same New → Contacted auto stage move as sending from the app. For messages sent outside the app.
+ * Returns { updated: lead[], skipped: lead[], missing: id[] }.
+ */
+export async function setRemarksForLeads(db, ids = [], remarks, opts = {}) {
+  const now = nowOf(opts);
+  const { onlyEmpty = false, logWhatsApp = false } = opts;
+  const text = typeof remarks === 'string' ? remarks.trim() : '';
+  if (!text) throw new ValidationError({ remarks: 'Remarks are required' });
+  const waSummary = (typeof opts.whatsappSummary === 'string' && opts.whatsappSummary.trim()) || INTERACTION_DEFAULT_SUMMARY.whatsapp;
+  const u = new Unit(db, now);
+  const updated = [];
+  const skipped = [];
+  const missing = [];
+  for (const id of [...new Set(ids)]) {
+    const before = await db.get('leads', id);
+    if (!before) { missing.push(id); continue; }
+    if (onlyEmpty && before.remarks) { skipped.push(before); continue; }
+    let lead = before;
+    const after = models.updateLeadFields(before, { remarks: text }, now);
+    const changes = models.diffFields(before, after, models.LEAD_EDITABLE_FIELDS);
+    if (changes.length) {
+      lead = u.put('leads', after);
+      u.log({ type: 'edit', leadId: id, summary: summarizeChanges(changes), meta: { changes, bulk: true } });
+    }
+    if (logWhatsApp) {
+      u.log({ type: 'whatsapp', leadId: id, summary: waSummary, meta: { bulk: true } });
+      const to = autoStageFor(lead, 'contacted');
+      if (to) {
+        const res = moveStage(lead, to, { now, auto: true });
+        if (res.changed) {
+          const moved = u.put('leads', { ...res.lead, updatedAt: toISO(now) });
+          stageActivity(u, lead, { ...res, lead: moved }, { auto: true });
+          lead = moved;
+        }
+      }
+    }
+    if (lead === before && !logWhatsApp) { skipped.push(before); continue; }
+    updated.push(lead);
+  }
+  if (u.ops.length) await u.commit();
+  return { updated, skipped, missing };
+}
+
 // ---------- viewings ----------
 
 function applyAutoViewingStage(u, lead, now) {

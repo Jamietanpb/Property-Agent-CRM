@@ -49,7 +49,7 @@ test('manifest and service worker register', async ({ page }) => {
   });
   expect(sw.script).toMatch(/\/sw\.js$/);
   expect(sw.scope).toBe('http://localhost:5173/');
-  expect(sw.caches).toContain('crm-v3');
+  expect(sw.caches).toContain('crm-v4');
   expect(sw.cachedIndex).toBe(true);
   expect(sw.cachedApp).toBe(true);
 });

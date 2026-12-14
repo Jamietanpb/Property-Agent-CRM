@@ -111,6 +111,8 @@ Indexes: `stage`, `intent`, `phoneNorm`, `emailNorm`, `updatedAt`.
 
 Editable through `updateLead`: `LEAD_EDITABLE_FIELDS` = `name, phone, email, source, intent, budgetMin, budgetMax, minBedrooms, propertyTypes, temperature, remarks, consentGiven, consentDate, consentMethod, consentNotes`. `stage`, `stageHistory` and `lostReason` change only through `moveLeadStage` and auto-moves.
 
+**(code)** `setRemarksForLeads(db, ids, remarks, { onlyEmpty = false, logWhatsApp = false, whatsappSummary })` sets the same `remarks` on many leads in **one** `db.batch` (Leads list → **Select** → **Set remarks**). Each lead whose remarks change gets an `edit` activity with `meta.bulk = true`, so the old remark stays on its timeline. `onlyEmpty` skips leads that already have remarks. `logWhatsApp` also logs a `whatsapp` activity per lead (for messages sent outside the app) and makes the same New → Contacted auto-move as `logInteraction`. Blank remarks are rejected. Returns `{ updated, skipped, missing }`. `query.leadsByPhones(leads, phones)` matches numbers in any format (`6591234567`, `+65 9123 4567`, `91234567`) for the Leads list's `#/leads?select=…&remark=…&wa=…` link.
+
 **Phone normalisation** (`normalizePhone`): trim. Then take the digits only, stripping a leading `00`. 8 digits starting with 3, 6, 8 or 9 become `+65…`. 10 digits that start with `65` followed by 3, 6, 8 or 9 become `+…`. A number written with `+` or `00` and 8–15 digits becomes `+…` (foreign). Anything else is invalid (`null`).
 
 **Duplicates**: a lead is a duplicate of another when their non-null `phoneNorm` or non-null `emailNorm` are equal. `name` is never used. In `updateLead`, the check runs only when `phoneNorm` or `emailNorm` actually changed **(code)**.
@@ -202,7 +204,7 @@ Timeline order: `at` descending, then `id` ascending. Writing an activity sets `
 | Type | Label | Written by | Example summary | `meta` |
 |---|---|---|---|---|
 | `create` | Created | `createListing`, `createLead` | `Listing created` / `Lead created` | `{}` |
-| `edit` | Edited | `updateListing`, `updateLead`, `updateViewingNotes` | `Edited: price S$1,200,000 → S$1,150,000; bedrooms 3 → 4` (at most 3 changes, then `; +N more`; long values cut to 40 characters) / `Viewing notes updated` | `{changes: [{field, from, to}]}` |
+| `edit` | Edited | `updateListing`, `updateLead`, `setRemarksForLeads`, `updateViewingNotes` | `Edited: price S$1,200,000 → S$1,150,000; bedrooms 3 → 4` (at most 3 changes, then `; +N more`; long values cut to 40 characters) / `Viewing notes updated` | `{changes: [{field, from, to}], bulk?: true}` |
 | `status` | Status | `setListingStatus` | `Status: Available → Under offer` | `{from, to}` |
 | `stage` | Stage | `moveLeadStage`, auto-moves | `Stage: Viewing → Lost — Budget mismatch` | `{from, to, reason?, auto?: true}` |
 | `viewing` | Viewing | `scheduleViewing` | `Viewing scheduled: <address> on Sat, 14 Dec 2026, 3:00 pm` | `{startAt, conflicts: [viewingId]}` |
@@ -211,7 +213,7 @@ Timeline order: `at` descending, then `id` ascending. Writing an activity sets `
 | `followup` | Follow-up | `createFollowup`, `snoozeFollowup`, `reopenFollowup` | `Follow-up: <title> (due <date>)` / `Follow-up moved to <date>` / `Follow-up reopened: <title>` | `{followupId, from?, to?}` |
 | `followup_done` | Follow-up done | `completeFollowup` | `Follow-up done: <title>` | `{followupId}` |
 | `call` | Call | `logInteraction` | `Called` (default) | caller-defined |
-| `whatsapp` | WhatsApp | `logInteraction` | `WhatsApp sent` (default) | `{templateId}` |
+| `whatsapp` | WhatsApp | `logInteraction`, `setRemarksForLeads` (when `logWhatsApp`) | `WhatsApp sent` (default) / `WhatsApp sent (<template>)` | `{templateId}` / `{bulk: true}` |
 | `note` | Note | `logInteraction` | the note text (required) | caller-defined |
 | `import` | Imported | `importLeadsCSV`, `importListingsCSV` | `Imported from CSV` | `{}` |
 | `photo` | Photo | `addListingPhoto`, `removeListingPhoto` | `Photo added` / `Photo removed` | `{photoId}` |

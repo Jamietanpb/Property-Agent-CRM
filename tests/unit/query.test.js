@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { filterListings, sortListings, filterLeads, sortLeads } from '../../app/js/core/query.js';
-import { NOW, DAY } from './helpers.js';
+import { filterListings, sortListings, filterLeads, sortLeads, leadsByPhones } from '../../app/js/core/query.js';
+import { NOW, DAY, mkLead } from './helpers.js';
 
 const iso = (daysAgo) => new Date(NOW.getTime() - daysAgo * DAY).toISOString();
 const listings = [
@@ -98,5 +98,28 @@ describe('sortLeads', () => {
     expect(ids(sortLeads(leads, 'name'))).toEqual(['l1', 'l2', 'l3', 'l4']); // case-insensitive
     expect(ids(sortLeads(leads, 'budget-desc')).slice(0, 3)).toEqual(['l3', 'l1', 'l2']);
     expect(ids(sortLeads(leads, 'created'))).toEqual(['l4', 'l3', 'l1', 'l2']);
+  });
+});
+
+describe('leadsByPhones', () => {
+  const leads = [
+    mkLead({ id: 'a', phone: '+6597481275', phoneNorm: '+6597481275' }),
+    mkLead({ id: 'b', phone: '9761 3220' }), // no phoneNorm stored: normalised on the fly
+    mkLead({ id: 'c', phone: null }),
+    mkLead({ id: 'd', phone: '+65 9171 5391', phoneNorm: '+6591715391' }),
+  ];
+  it('matches wa.me digits, local and +65 formats, in the order asked', () => {
+    const r = leadsByPhones(leads, '6591715391, 97613220\n+65 9748 1275');
+    expect(r.leads.map((l) => l.id)).toEqual(['d', 'b', 'a']);
+    expect(r.unmatched).toEqual([]);
+  });
+  it('reports numbers no lead has and ignores junk and repeats', () => {
+    const r = leadsByPhones(leads, ['6581800469', 'abc', '', '6597481275', '+6597481275']);
+    expect(r.leads.map((l) => l.id)).toEqual(['a']);
+    expect(r.unmatched).toEqual(['+6581800469']);
+  });
+  it('returns every lead sharing a number', () => {
+    const dup = [...leads, mkLead({ id: 'e', phone: '97481275' })];
+    expect(leadsByPhones(dup, '6597481275').leads.map((l) => l.id)).toEqual(['a', 'e']);
   });
 });

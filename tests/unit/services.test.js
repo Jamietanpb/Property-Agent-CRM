@@ -594,3 +594,55 @@ describe('settings, PIN, seed, templates, bundles', () => {
     expect(lb.matches).toEqual([]);
   });
 });
+
+describe('setRemarksForLeads', () => {
+  it('replaces remarks on every lead in one batch and keeps the old remark on the timeline', async () => {
+    const a = await mkLead({ name: 'A', phone: '91111111', remarks: 'Called, no answer' });
+    const b = await mkLead({ name: 'B', phone: '92222222' });
+    let res;
+    const calls = await countBatches(async () => {
+      res = await svc.setRemarksForLeads(db, [a.id, b.id], '  WhatsApped Resale Essentials 14 Dec ', { now: later(5) });
+    });
+    expect(calls).toHaveLength(1);
+    expect(res.updated.map((l) => l.id)).toEqual([a.id, b.id]);
+    for (const id of [a.id, b.id]) {
+      const l = await db.get('leads', id);
+      expect(l.remarks).toBe('WhatsApped Resale Essentials 14 Dec');
+      expect(l.remarksUpdatedAt).toBe(later(5).toISOString());
+      expect(l.stage).toBe('New');
+    }
+    const edit = (await acts({ leadId: a.id })).find((x) => x.type === 'edit');
+    expect(edit.summary).toContain('Called, no answer');
+    expect(edit.meta.bulk).toBe(true);
+  });
+
+  it('onlyEmpty keeps leads that already have remarks', async () => {
+    const a = await mkLead({ name: 'A', phone: '91111111', remarks: 'Viewing booked' });
+    const b = await mkLead({ name: 'B', phone: '92222222' });
+    const res = await svc.setRemarksForLeads(db, [a.id, b.id], 'WhatsApped', { onlyEmpty: true, now: later(5) });
+    expect(res.updated.map((l) => l.id)).toEqual([b.id]);
+    expect(res.skipped.map((l) => l.id)).toEqual([a.id]);
+    expect((await db.get('leads', a.id)).remarks).toBe('Viewing booked');
+  });
+
+  it('logWhatsApp logs a WhatsApp per lead and moves New leads to Contacted', async () => {
+    const a = await mkLead({ name: 'A', phone: '91111111' });
+    await svc.setRemarksForLeads(db, [a.id, 'gone'], 'WhatsApped', { logWhatsApp: true, whatsappSummary: 'WhatsApp sent (Resale Essentials)', now: later(5) });
+    const l = await db.get('leads', a.id);
+    expect(l.stage).toBe('Contacted');
+    expect(l.remarks).toBe('WhatsApped');
+    expect(l.lastActivityAt).toBe(later(5).toISOString());
+    const types = (await acts({ leadId: a.id })).map((x) => x.type);
+    expect(types).toEqual(expect.arrayContaining(['edit', 'whatsapp', 'stage']));
+    const wa = (await acts({ leadId: a.id })).find((x) => x.type === 'whatsapp');
+    expect(wa.summary).toBe('WhatsApp sent (Resale Essentials)');
+  });
+
+  it('rejects empty remarks and leaves unchanged leads alone', async () => {
+    const a = await mkLead({ name: 'A', phone: '91111111', remarks: 'Same' });
+    await expect(svc.setRemarksForLeads(db, [a.id], '   ')).rejects.toBeInstanceOf(ValidationError);
+    const res = await svc.setRemarksForLeads(db, [a.id], 'Same', { now: later(5) });
+    expect(res.updated).toEqual([]);
+    expect(res.skipped.map((l) => l.id)).toEqual([a.id]);
+  });
+});
