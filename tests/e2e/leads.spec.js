@@ -137,3 +137,56 @@ test('remarks: shown on the Leads list, edited inline and searchable', async ({ 
   await expect(page.getByTestId('lead-row')).toHaveCount(1);
   await expect(page.getByTestId('lead-row')).toContainText('Sara Goh');
 });
+
+test('bulk remarks: select leads, set one remark on all, and the pre-selected link from a send list', async ({ page }) => {
+  await gotoApp(page);
+  await seed(page, async ({ db, services }) => {
+    await services.createLead(db, { name: 'Vik Rao', phone: '97481275' });
+    await services.createLead(db, { name: 'Yin Hew', phone: '+65 9761 3220', remarks: 'Old note' });
+    await services.createLead(db, { name: 'Zoe Lim', phone: '91234567' });
+  });
+  const rowOf = (name) => page.getByTestId('lead-row').filter({ hasText: name });
+
+  // Manual: Select → tick two rows → Set remarks (replace by default).
+  await gotoApp(page, '#/leads');
+  await page.getByTestId('btn-select-leads').click();
+  await expect(page.getByTestId('bulk-count')).toHaveText('0 selected');
+  await expect(page.getByTestId('btn-bulk-remarks')).toBeDisabled();
+  await rowOf('Vik Rao').getByTestId('lead-select').check();
+  await rowOf('Yin Hew').locator('.row-sub').click(); // tapping the row toggles it in select mode
+  await expect(page.getByTestId('bulk-count')).toHaveText('2 selected');
+  expect(page.url()).toContain('#/leads');
+  await page.getByTestId('btn-bulk-remarks').click();
+  const modal = page.getByTestId('bulk-remarks-modal');
+  await expect(modal).toContainText('1 of these already has remarks');
+  await expect(modal.getByTestId('bulk-mode-replace')).toBeChecked();
+  await modal.getByTestId('bulk-remarks-text').fill('Sent brochure');
+  await modal.getByTestId('btn-bulk-save').click();
+  await expect(modal).toBeHidden();
+  await expect(page.getByTestId('bulk-bar')).toBeHidden();
+  await expect(rowOf('Vik Rao').getByTestId('lead-remarks-text')).toHaveText('Sent brochure');
+  await expect(rowOf('Yin Hew').getByTestId('lead-remarks-text')).toHaveText('Sent brochure');
+  await expect(rowOf('Zoe Lim').getByTestId('lead-remarks-text')).toHaveText('Add remarks');
+
+  // Link from an outside send list: numbers pre-selected, remark and WhatsApp log pre-filled.
+  const remark = 'WhatsApped Resale Essentials 14 Dec';
+  await gotoApp(page, `#/leads?select=6597481275,6597613220,6581800469&remark=${encodeURIComponent(remark)}&wa=${encodeURIComponent('Resale Essentials')}`);
+  await expect(page.getByTestId('bulk-count')).toHaveText('2 selected');
+  await expect(rowOf('Zoe Lim').getByTestId('lead-select')).not.toBeChecked();
+  await page.getByTestId('btn-bulk-remarks').click();
+  await expect(modal.getByTestId('bulk-remarks-text')).toHaveValue(remark);
+  await expect(modal.getByTestId('bulk-log-whatsapp')).toBeChecked();
+  await modal.getByTestId('btn-bulk-save').click();
+  await expect(rowOf('Vik Rao').getByTestId('lead-remarks-text')).toHaveText(remark);
+  await expect(rowOf('Yin Hew').getByTestId('lead-remarks-text')).toHaveText(remark);
+  expect(page.url()).not.toContain('select=');
+  const vik = await page.evaluate(async () => {
+    const { db, services } = window.__crm;
+    const lead = (await db.getAll('leads')).find((l) => l.name === 'Vik Rao');
+    const tl = await services.getTimeline(db, { leadId: lead.id });
+    return { stage: lead.stage, summaries: tl.map((a) => a.summary) };
+  });
+  expect(vik.stage).toBe('Contacted');
+  expect(vik.summaries).toContain('WhatsApp sent (Resale Essentials)');
+  expect(vik.summaries.some((s) => s.includes('Sent brochure'))).toBe(true);
+});

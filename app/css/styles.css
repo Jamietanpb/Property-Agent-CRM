@@ -340,6 +340,17 @@ a.row:hover, .row.is-link:hover { background: var(--surface-2); }
 .remarks-btn.is-empty .remarks-text { color: var(--text-2); font-style: italic; }
 .remarks-label { color: var(--text-2); font-weight: 600; }
 .remarks-when { color: var(--text-2); }
+/* Leads list select mode (bulk remarks) */
+.row-check { width: 22px; height: 22px; flex: 0 0 auto; accent-color: var(--brand); cursor: pointer; }
+.lead-list > .row.is-selected { background: var(--brand-soft); }
+.bulk-bar {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 8px 12px; margin-bottom: 8px;
+  background: var(--surface); border: 1px solid var(--brand); border-radius: var(--radius-sm);
+}
+.bulk-bar[hidden] { display: none; }
+.bulk-count { font-weight: 700; }
 .remarks-input { width: 100%; min-height: 36px; font: inherit; font-size: 16px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
 @media (min-width: 900px) {
   .lead-list > .row { flex-wrap: nowrap; }

@@ -1,6 +1,7 @@
 // Search / filter / sort for listings and leads (§5.11). Pure; never mutates inputs.
 import { staleListings } from './followups.js';
 import { isActiveLead } from './pipeline.js';
+import { normalizePhone } from './phone.js';
 
 const TEMP_RANK = { Hot: 0, Warm: 1, Cold: 2 };
 
@@ -96,4 +97,30 @@ export function sortLeads(leads, sort = 'updated') {
     case 'updated':
     default: return out.sort(updatedDesc);
   }
+}
+
+/**
+ * Leads whose phone matches one of `phones` (any format: '6591234567', '+65 9123 4567', '91234567').
+ * Accepts an array or a comma, semicolon or line separated string. Returns { leads, unmatched } where
+ * `unmatched` lists the normalised numbers no lead has. Used by the `select=` link on the Leads list.
+ */
+export function leadsByPhones(leads, phones) {
+  const list = Array.isArray(phones) ? phones : String(phones ?? '').split(/[,;\n]+/);
+  const wanted = [];
+  for (const raw of list) {
+    let n = normalizePhone(raw);
+    // Bare international digits (e.g. 6591234567 from a wa.me link) have no '+'.
+    if (!n && /^\d{8,15}$/.test(String(raw).trim())) n = normalizePhone('+' + String(raw).trim());
+    if (n && !wanted.includes(n)) wanted.push(n);
+  }
+  const byPhone = new Map();
+  for (const l of leads || []) {
+    const n = l.phoneNorm || normalizePhone(l.phone);
+    if (n && wanted.includes(n) && !byPhone.has(n)) byPhone.set(n, []);
+    if (n && byPhone.has(n)) byPhone.get(n).push(l);
+  }
+  return {
+    leads: wanted.flatMap((n) => byPhone.get(n) || []),
+    unmatched: wanted.filter((n) => !byPhone.has(n)),
+  };
 }

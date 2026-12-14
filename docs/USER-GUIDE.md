@@ -186,6 +186,17 @@ The Leads list has a **Remarks** column (on a phone it is a line under each lead
 - Each change is recorded on the lead's timeline, so earlier remarks are not lost.
 - Search on the Leads list also looks in remarks, so typing `no answer` finds every lead whose remarks say so.
 
+### Set the same remarks on many leads
+
+After you message a group of leads, you can update all their remarks at once:
+
+1. On the **Leads** list, tap **Select**. Each lead gets a tick box. Tap the rows (or tick the boxes) of the leads you want, or tap **Select all N shown** to take every lead the current search and filters show.
+2. Tap **Set remarks**, type the remarks (for example `WhatsApped Resale Essentials 14 Dec`) and tap **Save**.
+3. If some of the chosen leads already have remarks, you choose to **replace** them (the default, since Remarks is the latest status) or to **keep** them and only fill leads with none. Old remarks stay on each lead's timeline either way.
+4. Tick **Also log a WhatsApp sent** if you messaged them outside the app. Each lead then gets a WhatsApp entry on its timeline, counts as contacted today, and moves from New to Contacted.
+
+**From a link.** A link like `…/#/leads?select=6591234567,6598765432&remark=WhatsApped%20Resale%20Essentials&wa=Resale%20Essentials` opens the Leads list with those numbers already ticked, the remarks filled in and the WhatsApp log ticked. Numbers can be in any format, separated by commas. If a number is not one of your leads, the app tells you how many were not found.
+
 ### Temperature
 
 Temperature is your own read of how serious the lead is. Hot leads are listed first on the pipeline board, and they get a few extra points in matching.
